@@ -16,29 +16,54 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'platform-tools'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+      - name: Install and verify Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?ANDROID_HOME is missing}"
+          sdkmanager --sdk_root="$ANDROID_HOME" 'platforms;android-36' 'build-tools;35.0.0'
+          test -s "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          java -version
+          sdkmanager --version
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
       - name: Compile, unit-test and lint
-        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-diagnostics
+          gradle --version | tee build-diagnostics/gradle-version.txt
+          gradle --no-daemon --console=plain --stacktrace --continue \
+            :app:assembleDebug :app:testDebugUnitTest :app:lintDebug \
+            2>&1 | tee build-diagnostics/gradle-build.log
       - name: Collect and verify APK
         shell: bash
         run: |
+          set -euo pipefail
+          test -s app/build/outputs/apk/debug/app-debug.apk
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/FintoSmartAgent-v0.4.0-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/FintoSmartAgent-v0.4.0-debug.apk
-          (cd dist && sha256sum FintoSmartAgent-v0.4.0-debug.apk > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/FintoSmartAgent-v0.4.0-debug.apk
+          (cd dist && sha256sum FintoSmartAgent-v0.4.0-debug.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
         with:
           name: FintoSmartAgent-v0.4.0-APK
           path: dist/
@@ -50,6 +75,7 @@ jobs:
         with:
           name: build-diagnostics
           path: |
+            build-diagnostics/
             app/build/reports/
             app/build/test-results/
           if-no-files-found: ignore
