@@ -9,7 +9,12 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 /** Narrow, opt-in adapter. No coordinate taps, credentials, lock-screen actions or retries. */
 class FintoAccessibility : AccessibilityService() {
+    companion object {
+        var available = false
+            private set
+    }
     private lateinit var store: Store
+    private lateinit var batch: CorrectionBatchAdapter
     private val handler = Handler(Looper.getMainLooper())
     private var watchingId: String? = null
     private var attemptedAt = 0L
@@ -18,7 +23,8 @@ class FintoAccessibility : AccessibilityService() {
     private var connected = false
     private fun unlocked() = getSystemService(PowerManager::class.java)?.isInteractive == true && getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false && getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
     override fun onServiceConnected() {
-        super.onServiceConnected(); store = Store(this); connected = true
+        super.onServiceConnected(); store = Store(this); batch = CorrectionBatchAdapter(CorrectionStore(this)); connected = true; available = true
+        batch.stop("اتصال مجدد سرویس؛ ارسال قبلی تکرار نمی‌شود.")
         // Fail closed after a service restart if the prior tap could have happened.
         if (store.pending?.phase == Phase.ATTEMPTED) store.review("سرویس دوباره متصل شد؛ نتیجه تردد نامشخص است")
         handler.removeCallbacksAndMessages(null); handler.post(loop)
@@ -26,6 +32,11 @@ class FintoAccessibility : AccessibilityService() {
     private val loop = object: Runnable {
         override fun run() {
             if (!connected) return
+            if (BatchSession.current != null) {
+                val root = rootInActiveWindow
+                try { batch.tick(root, unlocked(), fintoVersion(this@FintoAccessibility)) { if(unlocked()) rootInActiveWindow else null } } finally { root?.recycle() }
+                handler.postDelayed(this, 1000L); return
+            }
             if (!store.enabled && !LocationMonitor.running && unlocked()) observeLearning(null)
             if (store.enabled && store.auto && LocationMonitor.running) {
                 val e = store.pending
@@ -33,7 +44,7 @@ class FintoAccessibility : AccessibilityService() {
                     inspect(e)
                     val latest = store.pending
                     // Optional best-effort launch; platform may block it. Notification remains the fallback.
-                    if (latest != null && latest.id == e.id && store.profileVersion >= 0 && fintoVersion(this) == store.profileVersion && store.autoOpen && !fintoForeground() && store.canAttempt(latest) && !latest.launchTried && store.selector(latest.action).validFor(latest.action)) {
+                    if (latest != null && latest.id == e.id && store.profileVersion >= 0 && fintoVersion(this@FintoAccessibility) == store.profileVersion && store.autoOpen && !fintoForeground() && store.canAttempt(latest) && !latest.launchTried && store.selector(latest.action).validFor(latest.action)) {
                         if (store.markLaunch(latest)) runCatching {
                             packageManager.getLaunchIntentForPackage(FINTO)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }.onFailure { store.log("باز کردن خودکار فینتو ممکن نشد؛ از اعلان استفاده کنید") }
@@ -53,6 +64,7 @@ class FintoAccessibility : AccessibilityService() {
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!connected || event == null || event.packageName?.toString() != FINTO || !unlocked()) return
+        if (BatchSession.current != null) return // exclusive UI ownership during reviewed correction batch
         if (!store.enabled && !LocationMonitor.running) { observeLearning(event); return }
         if (!store.enabled || !store.auto || !LocationMonitor.running) return
         // A manually clicked attendance button has an unknown outcome. Never race it.
@@ -170,6 +182,6 @@ class FintoAccessibility : AccessibilityService() {
             } finally { nodes.forEach { it.recycle() } }
         } finally { root.recycle() }
     }
-    override fun onInterrupt() { if (connected && store.pending?.phase == Phase.ATTEMPTED) store.review("Accessibility متوقف شد؛ نتیجه را بررسی کنید") }
-    override fun onDestroy() { if (LocalLearning.session != null) LocalLearning.cancel(); connected = false; handler.removeCallbacksAndMessages(null); if (::store.isInitialized && store.pending?.phase == Phase.ATTEMPTED) store.review("سرویس قطع شد؛ نتیجه را بررسی کنید"); super.onDestroy() }
+    override fun onInterrupt() { if (::batch.isInitialized) batch.stop("سرویس متوقف شد؛ نتیجه موارد اقدام‌شده را بررسی کنید"); if (connected && store.pending?.phase == Phase.ATTEMPTED) store.review("Accessibility متوقف شد؛ نتیجه را بررسی کنید") }
+    override fun onDestroy() { if (::batch.isInitialized) batch.stop("سرویس قطع شد؛ نتیجه موارد اقدام‌شده را بررسی کنید"); if (LocalLearning.session != null) LocalLearning.cancel(); connected = false; available = false; handler.removeCallbacksAndMessages(null); if (::store.isInitialized && store.pending?.phase == Phase.ATTEMPTED) store.review("سرویس قطع شد؛ نتیجه را بررسی کنید"); super.onDestroy() }
 }

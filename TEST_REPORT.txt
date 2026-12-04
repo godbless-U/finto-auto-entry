@@ -22,6 +22,50 @@ PASS direction-specific buttons only
 PASS success requires correct direction and affirmative complete text
 PASS no arbitrary package or empty resource id
 PASS localized normalization only in discovery
-24 tests passed
+PASS physical tracker archives both directions independent of server state
+PASS physical tracker requires stable valid evidence
+PASS physical tracker retries local persistence only until committed
+PASS unknown physical baseline does not invent direction
+PASS nonconsecutive days sorted, one draft each
+PASS exit and selected minute retained
+PASS today and future rejected
+PASS missing time or no dates rejected
+PASS reason and attestation required
+PASS batch limit
+PASS duplicate drafts merged; opposite direction retained
+PASS storage capacity guarded
+PASS preconfigured request list recognized only with unique labelled add control
+PASS unlabelled plus is not clicked
+PASS candidate request type page opens only exact manual request
+PASS correct entry radio chosen over existing exit
+PASS correct exit radio selected for exit target
+PASS date time reason filled in order with exact target values
+PASS all fields and direction verified before submit
+PASS Persian and Arabic digits read back correctly
+PASS wrong date time reason each prevent submission
+PASS missing date or unknown picker fails closed
+PASS duplicate fields or submit buttons fail closed
+PASS ambiguous dual checked controls fail closed
+PASS live clock and login controls never submitted by correction engine
+PASS unrecognized or generic success cannot acknowledge
+PASS specific acknowledgement accepted only after attempt
+PASS after submit no repeated click even if form unchanged
+PASS additional unknown controls or project forms prevent submission
+53 tests passed
+PASS real adapter fills and submits two synthetic forms with separate receipts
+PASS locked phone stops without writing or clicking
+PASS version change stops without click
+PASS unrelated package never touched
+PASS password field causes refusal
+PASS fresh window must match before submit
+PASS failure to persist receipt prevents submit
+PASS click failure leaves review receipt and no retries
+PASS no response after submit stops, never resubmits
+PASS preexisting success does not submit or acknowledge
+PASS already attempted receipt cannot be sent again
+PASS interruption after submit preserves uncertain receipt
+PASS unchanged field is not repeatedly written
+PASS leaving Finto cancels active session
+14 adapter simulation tests passed
 
-Scope: standalone Kotlin Engine and LearningRules scenarios only. Android UI, accessibility adapter, device integration, APK compile/signature and hosted CI have not been executed in this environment. No Android SDK/Gradle available locally. First GitHub Actions run must pass Gradle compile, JUnit, lint and APK signature verification. Official public screenshot confirms visible Persian labels only, not resource IDs or success wording. Auto mode requires device learning and explicit authorization.
+Scope: 53 standalone Kotlin rule tests (36 previous + 17 new) and 14 synthetic adapter execution tests. The adapter simulation compiles and executes the real CorrectionBatchAdapter and BatchSession against minimal Android node, clock and CorrectionStore test doubles. These are not Android SDK tests, do not exercise Android SharedPreferences persistence, and are not a Finto end-to-end integration test. The public screenshot confirms the list only; form labels, widget types, success messages and creation flow are unverified candidate rules. No authenticated Finto write, actual phone, full Android SDK build/lint, hosted CI, APK signature or lock-screen submission has been tested. Live GPS auto-click continues to require the original learning. The agent has no INTERNET permission; server sync still depends on Finto. No private API or approval bypass.

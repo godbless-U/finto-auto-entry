@@ -49,7 +49,7 @@ class MainActivity : Activity() {
             val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); v.setPadding(b.left,b.top,b.right,b.bottom); insets
         }
         label(body, "Finto Smart Agent", 25, true, blue)
-        label(body, "پایش آفلاین موقعیت • نسخه آزمایشی ۰٫۲", 14)
+        label(body, "پایش آفلاین موقعیت • نسخه آزمایشی ۰٫۳", 14)
         val dash = card("کنترل ایجنت")
         status = label(dash, "", 16, true)
         state = label(dash, "", 14)
@@ -57,6 +57,8 @@ class MainActivity : Activity() {
         button(dash, "باز کردن فینتو") { openFinto() }
         button(dash, "همگام‌سازی دستی وضعیت با فینتو") { chooseState() }
         label(dash,"ابتدا وضعیت واقعی ورود/خروج خود را در فینتو بررسی و همگام کنید. بدون آن هیچ ترددی ارسال نمی‌شود.",13)
+        button(dash,"درخواست اصلاح تردد روزهای گذشته و مشاهده GPS") { startActivity(Intent(this, CorrectionActivity::class.java)) }
+        label(dash,"ثبت GPS هنگام قفل بودن محلی است؛ ارسال نهایی بدون رابط رسمی فینتو امکان‌پذیر نیست.",13)
         val zone = card("۱. محدوده شرکت")
         lat = field(zone,"عرض جغرافیایی (Latitude)",store.p.getString("lat","")!!, true)
         lon = field(zone,"طول جغرافیایی (Longitude)",store.p.getString("lon","")!!, true)

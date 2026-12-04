@@ -15,13 +15,15 @@ class LocationMonitor : Service(), LocationListener {
     private lateinit var lm: LocationManager
     private lateinit var nm: NotificationManager
     private var engine: FenceEngine? = null
+    private lateinit var corrections: CorrectionStore
+    private var physical = PhysicalTracker()
     private val handler = Handler(Looper.getMainLooper())
     private var lastFix = -1L
     private var lastStatus = "در انتظار GPS"
     private var started = false
     companion object { const val MONITOR = 101; const val EVENT = 102; const val STOP = "ir.arnika.fintoagent.STOP"; @Volatile var running = false }
     override fun onCreate() {
-        super.onCreate(); store = Store(this); lm = requireNotNull(getSystemService(LocationManager::class.java)); nm = requireNotNull(getSystemService(NotificationManager::class.java))
+        super.onCreate(); store = Store(this); corrections = CorrectionStore(this); lm = requireNotNull(getSystemService(LocationManager::class.java)); nm = requireNotNull(getSystemService(NotificationManager::class.java))
         nm.createNotificationChannel(NotificationChannel("monitor", "پایش موقعیت", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel("attendance", "رویداد تردد", NotificationManager.IMPORTANCE_HIGH))
     }
@@ -58,7 +60,7 @@ class LocationMonitor : Service(), LocationListener {
                 store.stop(); store.log("GPS یا تنظیمات در دسترس نیست"); stopSelf(); return START_NOT_STICKY
             }
             if (store.pending != null) store.review("شروع دوباره؛ تردد پیشین باید بررسی شود")
-            store.evidence(null); engine = FenceEngine(f)
+            store.evidence(null); engine = FenceEngine(f); physical = PhysicalTracker(store.attendance)
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 0f, this, Looper.getMainLooper())
             started = true; running = true; handler.post(tick)
             store.log("پایش GPS فعال شد")
@@ -71,6 +73,14 @@ class LocationMonitor : Service(), LocationListener {
         val mock = if (Build.VERSION.SDK_INT >= 31) location.isMock else location.isFromMockProvider
         val e = engine?.accept(Sample(location.latitude, location.longitude, if(location.hasAccuracy()) location.accuracy.toDouble() else -1.0, location.elapsedRealtimeNanos / 1_000_000L, mock), now) ?: return
         if (e.distance != null) lastFix = e.elapsedMs
+        // Record the actual stable GPS transition even while the screen is locked.
+        // This archive is separate from pending server attendance and never implies success.
+        physical.next(e)?.let { observed ->
+            val keyguard = getSystemService(KeyguardManager::class.java)
+            val locked = keyguard?.isDeviceLocked != false || keyguard?.isKeyguardLocked != false || getSystemService(PowerManager::class.java)?.isInteractive != true
+            val saved = runCatching { corrections.record(observed, System.currentTimeMillis(), locked) }.getOrDefault(false)
+            if (saved) { physical.committed(observed); store.log("مشاهده GPS: ${observed.fa()}؛ فقط محلی" + if (locked) " (گوشی قفل/صفحه خاموش)" else "") }
+        }
         val action = Rules.action(store.attendance, e)
         store.evidence(action, if (action == null) -1 else e.elapsedMs)
         val status = when { e.distance == null -> "موقعیت نامعتبر یا کم‌دقت"; else -> "فاصله: ${e.distance.roundToInt()} متر | ${if (e.stable) if(e.zone == Zone.INSIDE) "داخل" else "خارج" else "در حال بررسی"}" }

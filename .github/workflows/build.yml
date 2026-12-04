@@ -35,12 +35,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/FintoSmartAgent-v0.2.0-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/FintoSmartAgent-v0.2.0-debug.apk
-          (cd dist && sha256sum FintoSmartAgent-v0.2.0-debug.apk > SHA256SUMS.txt)
+          cp app/build/outputs/apk/debug/app-debug.apk dist/FintoSmartAgent-v0.4.0-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/FintoSmartAgent-v0.4.0-debug.apk
+          (cd dist && sha256sum FintoSmartAgent-v0.4.0-debug.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: FintoSmartAgent-v0.2.0-APK
+          name: FintoSmartAgent-v0.4.0-APK
           path: dist/
           if-no-files-found: error
           retention-days: 7
