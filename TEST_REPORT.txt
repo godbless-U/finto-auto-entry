@@ -1,0 +1,27 @@
+PASS distance calculation
+PASS invalid radius and coordinate rejected
+PASS entry only after dwell
+PASS exit only after dwell
+PASS dead band prevents boundary oscillation
+PASS accuracy margin for entry
+PASS accuracy margin for exit
+PASS bad accuracy resets dwell
+PASS mock sample rejected
+PASS stale and future samples rejected
+PASS sample gap resets dwell
+PASS duplicate sample resets dwell
+PASS zone change restarts dwell
+PASS unknown attendance does not act
+PASS no duplicate when attendance already matches
+PASS valid entry and exit
+PASS unstable location cannot act
+PASS only active opt-in ready event can act
+PASS no stale replay or wrong direction
+PASS observed Persian anchor recognized
+PASS direction-specific buttons only
+PASS success requires correct direction and affirmative complete text
+PASS no arbitrary package or empty resource id
+PASS localized normalization only in discovery
+24 tests passed
+
+Scope: standalone Kotlin Engine and LearningRules scenarios only. Android UI, accessibility adapter, device integration, APK compile/signature and hosted CI have not been executed in this environment. No Android SDK/Gradle available locally. First GitHub Actions run must pass Gradle compile, JUnit, lint and APK signature verification. Official public screenshot confirms visible Persian labels only, not resource IDs or success wording. Auto mode requires device learning and explicit authorization.
